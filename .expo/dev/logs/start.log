@@ -1,0 +1,17 @@
+{"_e":"root:init","_t":1787918287679,"format":"v0-jsonl","version":"57.0.18"}
+{"_e":"env:mode","_t":1787918287681,"nodeEnv":"development","babelEnv":"development","mode":"development"}
+{"_e":"env:load","_t":1787918287686,"mode":"development","files":["../..\\..\\.env"],"env":{"JWT_SECRET":"truckfleetpro_super_secret_key_2026","MONGODB_URI":"mongodb+srv://ompranav991_db_user:eJoIbPVCCjkJuT6o@cluster0.2gx3iwx.mongodb.net/?appName=Cluster0","PORT":"5000"}}
+{"_e":"root:init","_t":1788010798990,"format":"v0-jsonl","version":"57.0.18"}
+{"_e":"env:mode","_t":1788010798991,"nodeEnv":"development","babelEnv":"development","mode":"development"}
+{"_e":"env:load","_t":1788010798995,"mode":"development","files":["../..\\..\\.env"],"env":{"JWT_SECRET":"truckfleetpro_super_secret_key_2026","MONGODB_URI":"mongodb+srv://ompranav991_db_user:eJoIbPVCCjkJuT6o@cluster0.2gx3iwx.mongodb.net/?appName=Cluster0","PORT":"5000"}}
+{"_e":"devserver:start","_t":1788010799235,"mode":"development","web":true,"baseUrl":"","asyncRoutes":false,"routerRoot":"../..\\..\\app","serverComponents":false,"serverActions":false,"serverRendering":false,"apiRoutes":false,"exporting":false}
+{"_e":"metro:config","_t":1788010799587,"serverRoot":"../..\\..","projectRoot":"../..\\..","exporting":false,"flags":{"autolinkingModuleResolution":false,"serverActions":false,"serverComponents":false,"reactCompiler":false,"optimizeGraph":false,"treeshaking":false,"logbox":false}}
+{"_e":"expo:dev-tools-plugin:load","_t":1788010799903,"plugins":[]}
+{"_e":"metro:instantiate","_t":1788010801902,"atlas":false,"workers":10,"host":"::","port":8081}
+{"_e":"root:init","_t":1788010976040,"format":"v0-jsonl","version":"57.0.18"}
+{"_e":"env:mode","_t":1788010976041,"nodeEnv":"development","babelEnv":"development","mode":"development"}
+{"_e":"env:load","_t":1788010976043,"mode":"development","files":["../..\\..\\.env"],"env":{"JWT_SECRET":"truckfleetpro_super_secret_key_2026","MONGODB_URI":"mongodb+srv://ompranav991_db_user:eJoIbPVCCjkJuT6o@cluster0.2gx3iwx.mongodb.net/?appName=Cluster0","PORT":"5000"}}
+{"_e":"devserver:start","_t":1788010976218,"mode":"development","web":true,"baseUrl":"","asyncRoutes":false,"routerRoot":"../..\\..\\app","serverComponents":false,"serverActions":false,"serverRendering":false,"apiRoutes":false,"exporting":false}
+{"_e":"metro:config","_t":1788010976434,"serverRoot":"../..\\..","projectRoot":"../..\\..","exporting":false,"flags":{"autolinkingModuleResolution":false,"serverActions":false,"serverComponents":false,"reactCompiler":false,"optimizeGraph":false,"treeshaking":false,"logbox":false}}
+{"_e":"expo:dev-tools-plugin:load","_t":1788010976704,"plugins":[]}
+{"_e":"metro:instantiate","_t":1788010978099,"atlas":false,"workers":10,"host":"::","port":8081}
