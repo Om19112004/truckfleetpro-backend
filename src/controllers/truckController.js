@@ -25,22 +25,32 @@ const createTruck = async (req, res) => {
       nationalPermitExpiry,
     } = req.body;
 
-    if (
-      !registrationNumber ||
-      !make ||
-      !model ||
-      !year ||
-      !truckType ||
-      capacity === undefined
-    ) {
+    // Only registration number and capacity are required
+    if (!registrationNumber || capacity === undefined) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide all truck details',
+        message: 'Registration number and capacity are required',
       });
     }
 
     const normalizedRegistration =
-      registrationNumber.trim().toUpperCase();
+      String(registrationNumber).trim().toUpperCase();
+
+    if (!normalizedRegistration) {
+      return res.status(400).json({
+        success: false,
+        message: 'Registration number is required',
+      });
+    }
+
+    const numericCapacity = Number(capacity);
+
+    if (!Number.isFinite(numericCapacity) || numericCapacity <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Capacity must be a valid positive number',
+      });
+    }
 
     const existingTruck = await Truck.findOne({
       registrationNumber: normalizedRegistration,
@@ -58,31 +68,28 @@ const createTruck = async (req, res) => {
 
       registrationNumber: normalizedRegistration,
 
-      make: make.trim(),
+      make: make?.trim() || '',
 
-      model: model.trim(),
+      model: model?.trim() || '',
 
-      year: Number(year),
+      year:
+        year !== undefined && year !== ''
+          ? Number(year)
+          : undefined,
 
-      truckType: truckType.trim(),
+      truckType: truckType?.trim() || '',
 
-      capacity: Number(capacity),
+      capacity: numericCapacity,
 
       address: address?.trim() || '',
 
       // Document expiry dates
       fitnessExpiry: fitnessExpiry || null,
-
       taxExpiry: taxExpiry || null,
-
       insuranceExpiry: insuranceExpiry || null,
-
       puccExpiry: puccExpiry || null,
-
       permitExpiry: permitExpiry || null,
-
-      nationalPermitExpiry:
-        nationalPermitExpiry || null,
+      nationalPermitExpiry: nationalPermitExpiry || null,
     });
 
     return res.status(201).json({
@@ -96,10 +103,10 @@ const createTruck = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to create truck',
+      error: error.message,
     });
   }
 };
-
 
 // ==========================================
 // GET ALL TRUCKS
@@ -131,7 +138,6 @@ const getTrucks = async (req, res) => {
   }
 };
 
-
 // ==========================================
 // UPDATE TRUCK
 // PATCH /api/trucks/:id
@@ -140,7 +146,6 @@ const getTrucks = async (req, res) => {
 const updateTruck = async (req, res) => {
   try {
     const userId = req.userId;
-
     const truckId = req.params.id;
 
     if (!userId) {
@@ -191,7 +196,6 @@ const updateTruck = async (req, res) => {
 
       const duplicateTruck = await Truck.findOne({
         registrationNumber: normalizedRegistration,
-
         _id: {
           $ne: truckId,
         },
@@ -221,7 +225,7 @@ const updateTruck = async (req, res) => {
       updates.truckType = String(truckType).trim();
     }
 
-    if (year !== undefined) {
+    if (year !== undefined && year !== '') {
       const numericYear = Number(year);
 
       if (!Number.isFinite(numericYear)) {
@@ -255,7 +259,6 @@ const updateTruck = async (req, res) => {
       updates.address = String(address).trim();
     }
 
-
     // ==========================================
     // DOCUMENT EXPIRY DATES
     // ==========================================
@@ -272,8 +275,6 @@ const updateTruck = async (req, res) => {
     Object.entries(documentDates).forEach(
       ([field, value]) => {
         if (value !== undefined) {
-
-          // Clear date
           if (value === null || value === '') {
             updates[field] = null;
             return;
@@ -291,7 +292,6 @@ const updateTruck = async (req, res) => {
         }
       }
     );
-
 
     // ==========================================
     // STATUS
@@ -315,7 +315,6 @@ const updateTruck = async (req, res) => {
       updates.status = status;
     }
 
-
     // ==========================================
     // NOTHING TO UPDATE
     // ==========================================
@@ -328,7 +327,6 @@ const updateTruck = async (req, res) => {
       });
     }
 
-
     // ==========================================
     // UPDATE DATABASE
     // ==========================================
@@ -338,11 +336,9 @@ const updateTruck = async (req, res) => {
         _id: truckId,
         owner: userId,
       },
-
       {
         $set: updates,
       },
-
       {
         new: true,
         runValidators: true,
@@ -352,7 +348,6 @@ const updateTruck = async (req, res) => {
       'name phone licenseNumber licenseExpiry status'
     );
 
-
     if (!truck) {
       return res.status(404).json({
         success: false,
@@ -360,14 +355,11 @@ const updateTruck = async (req, res) => {
       });
     }
 
-
     return res.status(200).json({
       success: true,
       message: 'Truck updated successfully',
-
       truck,
     });
-
   } catch (error) {
     console.error(
       'Update truck error:',
@@ -376,15 +368,11 @@ const updateTruck = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-
-      message:
-        'Failed to update truck',
-
+      message: 'Failed to update truck',
       error: error.message,
     });
   }
 };
-
 
 // ==========================================
 // DELETE TRUCK
@@ -393,7 +381,6 @@ const updateTruck = async (req, res) => {
 const deleteTruck = async (req, res) => {
   try {
     const userId = req.userId;
-
     const truckId = req.params.id;
 
     const truck =
@@ -413,7 +400,6 @@ const deleteTruck = async (req, res) => {
       success: true,
       message: 'Truck deleted successfully',
     });
-
   } catch (error) {
     console.error(
       'Delete truck error:',
@@ -428,7 +414,6 @@ const deleteTruck = async (req, res) => {
   }
 };
 
-
 // ==========================================
 // ASSIGN DRIVER
 // ==========================================
@@ -436,9 +421,7 @@ const deleteTruck = async (req, res) => {
 const assignDriver = async (req, res) => {
   try {
     const userId = req.userId;
-
     const truckId = req.params.id;
-
     const { driverId } = req.body;
 
     if (!userId) {
@@ -473,11 +456,9 @@ const assignDriver = async (req, res) => {
           _id: truckId,
           owner: userId,
         },
-
         {
           driver: driver._id,
         },
-
         {
           new: true,
           runValidators: true,
@@ -499,7 +480,6 @@ const assignDriver = async (req, res) => {
       message: 'Driver assigned successfully',
       truck,
     });
-
   } catch (error) {
     console.error(
       'Assign driver error:',
@@ -514,7 +494,6 @@ const assignDriver = async (req, res) => {
   }
 };
 
-
 // ==========================================
 // REMOVE DRIVER
 // ==========================================
@@ -522,7 +501,6 @@ const assignDriver = async (req, res) => {
 const unassignDriver = async (req, res) => {
   try {
     const userId = req.userId;
-
     const truckId = req.params.id;
 
     if (!userId) {
@@ -538,13 +516,11 @@ const unassignDriver = async (req, res) => {
           _id: truckId,
           owner: userId,
         },
-
         {
           $unset: {
             driver: 1,
           },
         },
-
         {
           new: true,
           runValidators: true,
@@ -566,7 +542,6 @@ const unassignDriver = async (req, res) => {
       message: 'Driver removed successfully',
       truck,
     });
-
   } catch (error) {
     console.error(
       'Unassign driver error:',
@@ -580,7 +555,6 @@ const unassignDriver = async (req, res) => {
     });
   }
 };
-
 
 // ==========================================
 // EXPORTS

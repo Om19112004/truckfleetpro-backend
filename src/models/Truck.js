@@ -18,25 +18,24 @@ const truckSchema = new mongoose.Schema(
 
     make: {
       type: String,
-      required: true,
       trim: true,
+      default: '',
     },
 
     model: {
       type: String,
-      required: true,
       trim: true,
+      default: '',
     },
 
     year: {
       type: Number,
-      required: true,
     },
 
     truckType: {
       type: String,
-      required: true,
       trim: true,
+      default: '',
     },
 
     capacity: {

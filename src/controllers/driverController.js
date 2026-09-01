@@ -1,6 +1,9 @@
 const Driver = require('../models/Driver');
 
+// ==========================================
 // CREATE DRIVER
+// ==========================================
+
 const createDriver = async (req, res) => {
   try {
     const {
@@ -11,33 +14,56 @@ const createDriver = async (req, res) => {
       address,
     } = req.body;
 
-    if (!name || !phone || !licenseNumber || !licenseExpiry) {
+    // Only name and phone are required
+    if (!name || !phone) {
       return res.status(400).json({
         success: false,
-        message:
-          'Name, phone, license number and license expiry are required',
+        message: 'Name and phone are required',
       });
     }
 
-    const existingDriver = await Driver.findOne({
-      owner: req.userId,
-      licenseNumber: licenseNumber.trim(),
-    });
+    const normalizedName = String(name).trim();
+    const normalizedPhone = String(phone).trim();
 
-    if (existingDriver) {
+    if (!normalizedName || !normalizedPhone) {
       return res.status(400).json({
         success: false,
-        message:
-          'Driver with this license number already exists',
+        message: 'Name and phone are required',
       });
+    }
+
+    // License number is optional now
+    let normalizedLicenseNumber = '';
+
+    if (licenseNumber !== undefined && licenseNumber !== null) {
+      normalizedLicenseNumber = String(
+        licenseNumber
+      ).trim();
+    }
+
+    // Only check duplicate license when provided
+    if (normalizedLicenseNumber) {
+      const existingDriver = await Driver.findOne({
+        owner: req.userId,
+        licenseNumber: normalizedLicenseNumber,
+      });
+
+      if (existingDriver) {
+        return res.status(400).json({
+          success: false,
+          message:
+            'Driver with this license number already exists',
+        });
+      }
     }
 
     const driver = await Driver.create({
       owner: req.userId,
-      name: name.trim(),
-      phone: phone.trim(),
-      licenseNumber: licenseNumber.trim(),
-      licenseExpiry,
+      name: normalizedName,
+      phone: normalizedPhone,
+      licenseNumber: normalizedLicenseNumber,
+      licenseExpiry:
+        licenseExpiry || null,
       address: address?.trim() || '',
     });
 
@@ -52,12 +78,15 @@ const createDriver = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Server error while creating driver',
+      error: error.message,
     });
   }
 };
 
-
+// ==========================================
 // GET ALL DRIVERS
+// ==========================================
+
 const getDrivers = async (req, res) => {
   try {
     const drivers = await Driver.find({
@@ -79,8 +108,10 @@ const getDrivers = async (req, res) => {
   }
 };
 
-
+// ==========================================
 // UPDATE DRIVER
+// ==========================================
+
 const updateDriver = async (req, res) => {
   try {
     const userId = req.userId;
@@ -102,39 +133,55 @@ const updateDriver = async (req, res) => {
       status,
     } = req.body;
 
-    if (
-      !name ||
-      !phone ||
-      !licenseNumber ||
-      !licenseExpiry
-    ) {
+    // Only name and phone are required
+    if (!name || !phone) {
       return res.status(400).json({
         success: false,
-        message:
-          'Name, phone, license number and license expiry are required',
+        message: 'Name and phone are required',
       });
     }
 
-    // Check if another driver already uses this license number
-    const existingDriver = await Driver.findOne({
-      owner: userId,
-      licenseNumber: licenseNumber.trim(),
-      _id: { $ne: driverId },
-    });
+    const normalizedName = String(name).trim();
+    const normalizedPhone = String(phone).trim();
 
-    if (existingDriver) {
+    if (!normalizedName || !normalizedPhone) {
       return res.status(400).json({
         success: false,
-        message:
-          'Another driver with this license number already exists',
+        message: 'Name and phone are required',
       });
+    }
+
+    let normalizedLicenseNumber = '';
+
+    if (licenseNumber !== undefined && licenseNumber !== null) {
+      normalizedLicenseNumber = String(
+        licenseNumber
+      ).trim();
+    }
+
+    // Check duplicate license only if provided
+    if (normalizedLicenseNumber) {
+      const existingDriver = await Driver.findOne({
+        owner: userId,
+        licenseNumber: normalizedLicenseNumber,
+        _id: { $ne: driverId },
+      });
+
+      if (existingDriver) {
+        return res.status(400).json({
+          success: false,
+          message:
+            'Another driver with this license number already exists',
+        });
+      }
     }
 
     const updateData = {
-      name: name.trim(),
-      phone: phone.trim(),
-      licenseNumber: licenseNumber.trim(),
-      licenseExpiry,
+      name: normalizedName,
+      phone: normalizedPhone,
+      licenseNumber: normalizedLicenseNumber,
+      licenseExpiry:
+        licenseExpiry || null,
       address: address?.trim() || '',
     };
 
@@ -184,8 +231,10 @@ const updateDriver = async (req, res) => {
   }
 };
 
-
+// ==========================================
 // DELETE DRIVER
+// ==========================================
+
 const deleteDriver = async (req, res) => {
   try {
     const userId = req.userId;
@@ -225,6 +274,9 @@ const deleteDriver = async (req, res) => {
   }
 };
 
+// ==========================================
+// EXPORTS
+// ==========================================
 
 module.exports = {
   createDriver,
