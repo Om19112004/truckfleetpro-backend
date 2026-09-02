@@ -1,146 +1,18 @@
 const mongoose = require('mongoose');
 
-const dieselSchema = new mongoose.Schema(
-  {
-    litres: {
-      type: Number,
-      min: 0,
-      default: 0,
-    },
-
-    rate: {
-      type: Number,
-      min: 0,
-      default: 0,
-    },
-
-    amount: {
-      type: Number,
-      min: 0,
-      default: 0,
-    },
-
-    odometer: {
-      type: Number,
-      min: 0,
-    },
-
-    fuelStation: {
-      type: String,
-      trim: true,
-      default: '',
-    },
-
-    date: {
-      type: Date,
-    },
-
-    notes: {
-      type: String,
-      trim: true,
-      default: '',
-    },
-  },
-  { _id: false }
-);
-
-const paymentSchema = new mongoose.Schema(
-  {
-    partyName: {
-      type: String,
-      trim: true,
-      default: '',
-    },
-
-    freightAmount: {
-      type: Number,
-      min: 0,
-      default: 0,
-    },
-
-    paymentMode: {
-      type: String,
-      enum: ['cash', 'cheque', 'online', 'other'],
-      default: 'cheque',
-    },
-
-    paymentStatus: {
-      type: String,
-      enum: [
-        'pending',
-        'cheque_received',
-        'deposited',
-        'credited',
-      ],
-      default: 'pending',
-    },
-
-    chequeNumber: {
-      type: String,
-      trim: true,
-      default: '',
-    },
-
-    chequeAmount: {
-      type: Number,
-      min: 0,
-      default: 0,
-    },
-
-    chequeReceivedDate: {
-      type: Date,
-    },
-
-    bankDepositDate: {
-      type: Date,
-    },
-
-    accountCreditDate: {
-      type: Date,
-    },
-
-    notes: {
-      type: String,
-      trim: true,
-      default: '',
-    },
-  },
-  { _id: false }
-);
-
 const checklistSchema = new mongoose.Schema(
   {
-    loadingCompleted: {
+    chequeReceived: {
       type: Boolean,
       default: false,
     },
 
-    departed: {
+    chequeDeposited: {
       type: Boolean,
       default: false,
     },
 
-    reachedDestination: {
-      type: Boolean,
-      default: false,
-    },
-
-    unloadingCompleted: {
-      type: Boolean,
-      default: false,
-    },
-
-    dieselAdded: {
-      type: Boolean,
-      default: false,
-    },
-
-    paymentReceived: {
-      type: Boolean,
-      default: false,
-    },
-
-    tripCompleted: {
+    moneyReceived: {
       type: Boolean,
       default: false,
     },
@@ -156,11 +28,12 @@ const tripSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-  tripNumber: {
-  type: Number,
-  min: 1,
-  index: true,
-},
+
+    tripNumber: {
+      type: Number,
+      min: 1,
+      index: true,
+    },
 
     truck: {
       type: mongoose.Schema.Types.ObjectId,
@@ -230,21 +103,20 @@ const tripSchema = new mongoose.Schema(
       default: '',
     },
 
-    // Trip-wise diesel.
-    // Optional when trip is first created.
-    diesel: {
-      type: dieselSchema,
-      default: undefined,
+    // Trip payment details
+    partyName: {
+      type: String,
+      trim: true,
+      default: '',
     },
 
-    // Trip-wise payment.
-    // Optional when trip is first created.
-    payment: {
-      type: paymentSchema,
-      default: undefined,
+    freightAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
     },
 
-    // Trip progress checklist.
+    // Trip checklist
     checklist: {
       type: checklistSchema,
       default: () => ({}),

@@ -1,212 +1,5 @@
 const Trip = require('../models/Trip');
 
-const parseOptionalDate = (value) => {
-  if (
-    value === undefined ||
-    value === null ||
-    String(value).trim() === ''
-  ) {
-    return undefined;
-  }
-
-  const text = String(value).trim();
-
-  // Supports DD/MM/YYYY
-  const ddmmyyyy = /^(\d{2})\/(\d{2})\/(\d{4})$/;
-  const match = text.match(ddmmyyyy);
-
-  if (match) {
-    const day = Number(match[1]);
-    const month = Number(match[2]);
-    const year = Number(match[3]);
-
-    const parsed = new Date(
-      year,
-      month - 1,
-      day
-    );
-
-    // Reject impossible dates like 31/02/2026
-    if (
-      parsed.getFullYear() !== year ||
-      parsed.getMonth() !== month - 1 ||
-      parsed.getDate() !== day
-    ) {
-      return null;
-    }
-
-    return parsed;
-  }
-
-  // Also support normal ISO/date strings
-  const parsed = new Date(text);
-
-  if (Number.isNaN(parsed.getTime())) {
-    return null;
-  }
-
-  return parsed;
-};
-
-const parseOptionalNumber = (value, defaultValue) => {
-  if (
-    value === undefined ||
-    value === null ||
-    value === ''
-  ) {
-    return defaultValue;
-  }
-
-  const number = Number(value);
-
-  if (Number.isNaN(number)) {
-    return null;
-  }
-
-  return number;
-};
-
-const buildDiesel = (body) => {
-  const source = body.diesel || {};
-
-  const hasDiesel =
-    source.litres !== undefined ||
-    source.rate !== undefined ||
-    source.amount !== undefined ||
-    source.odometer !== undefined ||
-    source.fuelStation !== undefined ||
-    source.date !== undefined ||
-    source.notes !== undefined;
-
-  if (!hasDiesel) {
-    return undefined;
-  }
-
-  const litres = parseOptionalNumber(
-    source.litres,
-    0
-  );
-
-  const rate = parseOptionalNumber(
-    source.rate,
-    0
-  );
-
-  const amount =
-    source.amount !== undefined &&
-    source.amount !== null &&
-    source.amount !== ''
-      ? parseOptionalNumber(source.amount, 0)
-      : litres * rate;
-
-  const odometer = parseOptionalNumber(
-    source.odometer,
-    undefined
-  );
-
-  const date = parseOptionalDate(source.date);
-
-  if (
-    litres === null ||
-    rate === null ||
-    amount === null ||
-    odometer === null ||
-    date === null
-  ) {
-    return null;
-  }
-
-  return {
-    litres,
-    rate,
-    amount,
-    odometer,
-    fuelStation:
-      String(source.fuelStation || '').trim(),
-    date,
-    notes: String(source.notes || '').trim(),
-  };
-};
-
-const buildPayment = (body) => {
-  const source = body.payment || {};
-
-  const hasPayment =
-    source.partyName !== undefined ||
-    source.freightAmount !== undefined ||
-    source.paymentMode !== undefined ||
-    source.paymentStatus !== undefined ||
-    source.chequeNumber !== undefined ||
-    source.chequeAmount !== undefined ||
-    source.chequeReceivedDate !== undefined ||
-    source.bankDepositDate !== undefined ||
-    source.accountCreditDate !== undefined ||
-    source.notes !== undefined;
-
-  if (!hasPayment) {
-    return undefined;
-  }
-
-  const freightAmount = parseOptionalNumber(
-    source.freightAmount,
-    0
-  );
-
-  const chequeAmount = parseOptionalNumber(
-    source.chequeAmount,
-    0
-  );
-
-  const chequeReceivedDate = parseOptionalDate(
-    source.chequeReceivedDate
-  );
-
-  const bankDepositDate = parseOptionalDate(
-    source.bankDepositDate
-  );
-
-  const accountCreditDate = parseOptionalDate(
-    source.accountCreditDate
-  );
-
-  if (
-    freightAmount === null ||
-    chequeAmount === null ||
-    chequeReceivedDate === null ||
-    bankDepositDate === null ||
-    accountCreditDate === null
-  ) {
-    return null;
-  }
-
-  return {
-    partyName:
-      String(source.partyName || '').trim(),
-
-    freightAmount,
-
-    paymentMode:
-      source.paymentMode || 'cheque',
-
-    paymentStatus:
-      source.paymentStatus || 'pending',
-
-    chequeNumber:
-      String(source.chequeNumber || '').trim(),
-
-    chequeAmount,
-
-    chequeReceivedDate,
-
-    bankDepositDate,
-
-    accountCreditDate,
-
-    notes:
-      String(source.notes || '').trim(),
-  };
-};
-
 // ======================================================
 // CREATE TRIP
 // ======================================================
@@ -234,13 +27,14 @@ const createTrip = async (req, res) => {
       distance,
       status,
       notes,
+      partyName,
+      freightAmount,
     } = req.body;
 
     if (!from || !to || !date) {
       return res.status(400).json({
         success: false,
-        message:
-          'From, To and Trip Date are required.',
+        message: 'From, To and Trip Date are required.',
       });
     }
 
@@ -264,79 +58,84 @@ const createTrip = async (req, res) => {
       });
     }
 
-    const parsedDistance = parseOptionalNumber(
-      distance,
-      0
-    );
+    const parsedDistance =
+      distance === undefined ||
+      distance === null ||
+      distance === ''
+        ? 0
+        : Number(distance);
 
-    if (parsedDistance === null) {
+    if (Number.isNaN(parsedDistance) || parsedDistance < 0) {
       return res.status(400).json({
         success: false,
         message: 'Invalid distance.',
       });
     }
 
-    const diesel = buildDiesel(req.body);
+    const parsedFreightAmount =
+      freightAmount === undefined ||
+      freightAmount === null ||
+      freightAmount === ''
+        ? 0
+        : Number(freightAmount);
 
-    if (diesel === null) {
+    if (
+      Number.isNaN(parsedFreightAmount) ||
+      parsedFreightAmount < 0
+    ) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid diesel details.',
+        message: 'Invalid freight amount.',
       });
     }
 
-    const payment = buildPayment(req.body);
+    const lastTrip = await Trip.findOne({
+      user: userId,
+      truck: truckId || undefined,
+    }).sort({ tripNumber: -1 });
 
-    if (payment === null) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid payment details.',
-      });
-    }
-const lastTrip = await Trip.findOne({
-  user: userId,
-  truck: truckId || undefined,
-}).sort({ tripNumber: -1 });
+    const nextTripNumber = lastTrip
+      ? lastTrip.tripNumber + 1
+      : 1;
 
-const nextTripNumber = lastTrip
-  ? lastTrip.tripNumber + 1
-  : 1;
-   const trip = await Trip.create({
-  user: userId,
-  tripNumber: nextTripNumber,
+    const trip = await Trip.create({
+      user: userId,
+      tripNumber: nextTripNumber,
 
       truck: truckId || undefined,
-
       driver: driverId || undefined,
 
       from: String(from).trim(),
-
       to: String(to).trim(),
 
-      startLocation:
-        String(
-          startLocation || from
-        ).trim(),
+      startLocation: String(
+        startLocation || from
+      ).trim(),
 
-      endLocation:
-        String(
-          endLocation || to
-        ).trim(),
+      endLocation: String(
+        endLocation || to
+      ).trim(),
 
       date: parsedDate,
-
       tripDate: parsedTripDate,
 
       distance: parsedDistance,
 
       status: status || 'scheduled',
 
-      notes:
-        String(notes || '').trim(),
+      notes: String(notes || '').trim(),
 
-      diesel,
+      partyName: String(
+        partyName || ''
+      ).trim(),
 
-      payment,
+      freightAmount: parsedFreightAmount,
+
+      checklist: {
+        chequeReceived: false,
+        chequeDeposited: false,
+        moneyReceived: false,
+      },
     });
 
     const populatedTrip =
@@ -352,8 +151,7 @@ const nextTripNumber = lastTrip
 
     return res.status(201).json({
       success: true,
-      message:
-        'Trip created successfully.',
+      message: 'Trip created successfully.',
       trip: populatedTrip,
     });
   } catch (error) {
@@ -364,12 +162,12 @@ const nextTripNumber = lastTrip
 
     return res.status(500).json({
       success: false,
-      message:
-        'Unable to create trip.',
+      message: 'Unable to create trip.',
       error: error.message,
     });
   }
 };
+
 
 // ======================================================
 // GET ALL TRIPS
@@ -391,8 +189,7 @@ const getTrips = async (req, res) => {
     };
 
     if (req.query.truckId) {
-      filter.truck =
-        req.query.truckId;
+      filter.truck = req.query.truckId;
     }
 
     const trips = await Trip.find(filter)
@@ -404,9 +201,9 @@ const getTrips = async (req, res) => {
         'driver',
         'name phone licenseNumber'
       )
-    .sort({
-  tripNumber: 1,
-});
+      .sort({
+        tripNumber: 1,
+      });
 
     return res.status(200).json({
       success: true,
@@ -421,12 +218,12 @@ const getTrips = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message:
-        'Unable to load trips.',
+      message: 'Unable to load trips.',
       error: error.message,
     });
   }
 };
+
 
 // ======================================================
 // GET SINGLE TRIP
@@ -475,12 +272,12 @@ const getTripById = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message:
-        'Unable to load trip.',
+      message: 'Unable to load trip.',
       error: error.message,
     });
   }
 };
+
 
 // ======================================================
 // UPDATE TRIP
@@ -521,6 +318,8 @@ const updateTrip = async (req, res) => {
       distance,
       status,
       notes,
+      partyName,
+      freightAmount,
     } = req.body;
 
     if (
@@ -544,23 +343,19 @@ const updateTrip = async (req, res) => {
     }
 
     if (from !== undefined) {
-      trip.from =
-        String(from).trim();
+      trip.from = String(from).trim();
     }
 
     if (to !== undefined) {
-      trip.to =
-        String(to).trim();
+      trip.to = String(to).trim();
     }
 
     if (truckId !== undefined) {
-      trip.truck =
-        truckId || undefined;
+      trip.truck = truckId || undefined;
     }
 
     if (driverId !== undefined) {
-      trip.driver =
-        driverId || undefined;
+      trip.driver = driverId || undefined;
     }
 
     if (startLocation !== undefined) {
@@ -574,14 +369,9 @@ const updateTrip = async (req, res) => {
     }
 
     if (date !== undefined) {
-      const parsedDate =
-        new Date(date);
+      const parsedDate = new Date(date);
 
-      if (
-        Number.isNaN(
-          parsedDate.getTime()
-        )
-      ) {
+      if (Number.isNaN(parsedDate.getTime())) {
         return res.status(400).json({
           success: false,
           message: 'Invalid trip date.',
@@ -592,8 +382,7 @@ const updateTrip = async (req, res) => {
     }
 
     if (tripDate !== undefined) {
-      const parsedTripDate =
-        new Date(tripDate);
+      const parsedTripDate = new Date(tripDate);
 
       if (
         Number.isNaN(
@@ -606,26 +395,23 @@ const updateTrip = async (req, res) => {
         });
       }
 
-      trip.tripDate =
-        parsedTripDate;
+      trip.tripDate = parsedTripDate;
     }
 
     if (distance !== undefined) {
-      const parsedDistance =
-        parseOptionalNumber(
-          distance,
-          0
-        );
+      const parsedDistance = Number(distance);
 
-      if (parsedDistance === null) {
+      if (
+        Number.isNaN(parsedDistance) ||
+        parsedDistance < 0
+      ) {
         return res.status(400).json({
           success: false,
           message: 'Invalid distance.',
         });
       }
 
-      trip.distance =
-        parsedDistance;
+      trip.distance = parsedDistance;
     }
 
     if (status !== undefined) {
@@ -636,15 +422,10 @@ const updateTrip = async (req, res) => {
         'cancelled',
       ];
 
-      if (
-        !allowedStatuses.includes(
-          status
-        )
-      ) {
+      if (!allowedStatuses.includes(status)) {
         return res.status(400).json({
           success: false,
-          message:
-            'Invalid trip status.',
+          message: 'Invalid trip status.',
         });
       }
 
@@ -652,52 +433,62 @@ const updateTrip = async (req, res) => {
     }
 
     if (notes !== undefined) {
-      trip.notes =
-        String(notes).trim();
+      trip.notes = String(notes).trim();
     }
 
-    if (req.body.diesel !== undefined) {
-      const diesel =
-        buildDiesel(req.body);
+    if (partyName !== undefined) {
+      trip.partyName =
+        String(partyName).trim();
+    }
 
-      if (diesel === null) {
+    if (freightAmount !== undefined) {
+      const parsedFreightAmount =
+        Number(freightAmount);
+
+      if (
+        Number.isNaN(parsedFreightAmount) ||
+        parsedFreightAmount < 0
+      ) {
         return res.status(400).json({
           success: false,
-          message:
-            'Invalid diesel details.',
+          message: 'Invalid freight amount.',
         });
       }
 
-      trip.diesel = diesel;
+      trip.freightAmount =
+        parsedFreightAmount;
     }
 
-    if (req.body.payment !== undefined) {
-      const payment =
-        buildPayment(req.body);
+    // Incremental checklist update.
+    // Existing values are preserved.
+    if (req.body.checklist !== undefined) {
+      const allowedKeys = [
+        'chequeReceived',
+        'chequeDeposited',
+        'moneyReceived',
+      ];
 
-      if (payment === null) {
-        return res.status(400).json({
-          success: false,
-          message:
-            'Invalid payment details.',
-        });
+      const existingChecklist =
+        trip.checklist &&
+        typeof trip.checklist.toObject === 'function'
+          ? trip.checklist.toObject()
+          : (trip.checklist || {});
+
+      const updatedChecklist = {
+        ...existingChecklist,
+      };
+
+      for (const key of allowedKeys) {
+        if (
+          req.body.checklist[key] !== undefined
+        ) {
+          updatedChecklist[key] =
+            Boolean(req.body.checklist[key]);
+        }
       }
 
-      trip.payment = payment;
+      trip.checklist = updatedChecklist;
     }
-
-   if (req.body.checklist !== undefined) {
-  const existingChecklist =
-    trip.checklist &&
-    typeof trip.checklist.toObject === 'function'
-      ? trip.checklist.toObject()
-      : (trip.checklist || {});
-
-  trip.checklist = {
-    ...existingChecklist,
-    ...req.body.checklist,
-  };
-}
 
     await trip.save();
 
@@ -714,8 +505,7 @@ const updateTrip = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message:
-        'Trip updated successfully.',
+      message: 'Trip updated successfully.',
       trip: populatedTrip,
     });
   } catch (error) {
@@ -726,12 +516,12 @@ const updateTrip = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message:
-        'Unable to update trip.',
+      message: 'Unable to update trip.',
       error: error.message,
     });
   }
 };
+
 
 // ======================================================
 // UPDATE TRIP STATUS
@@ -762,15 +552,10 @@ const updateTripStatus = async (
       'cancelled',
     ];
 
-    if (
-      !allowedStatuses.includes(
-        status
-      )
-    ) {
+    if (!allowedStatuses.includes(status)) {
       return res.status(400).json({
         success: false,
-        message:
-          'Invalid trip status.',
+        message: 'Invalid trip status.',
       });
     }
 
@@ -818,12 +603,12 @@ const updateTripStatus = async (
 
     return res.status(500).json({
       success: false,
-      message:
-        'Unable to update trip status.',
+      message: 'Unable to update trip status.',
       error: error.message,
     });
   }
 };
+
 
 // ======================================================
 // UPDATE CHECKLIST
@@ -844,21 +629,15 @@ const updateTripChecklist = async (
     }
 
     const allowedKeys = [
-      'loadingCompleted',
-      'departed',
-      'reachedDestination',
-      'unloadingCompleted',
-      'dieselAdded',
-      'paymentReceived',
-      'tripCompleted',
+      'chequeReceived',
+      'chequeDeposited',
+      'moneyReceived',
     ];
 
     const checklist = {};
 
     for (const key of allowedKeys) {
-      if (
-        req.body[key] !== undefined
-      ) {
+      if (req.body[key] !== undefined) {
         checklist[key] =
           Boolean(req.body[key]);
       }
@@ -877,16 +656,18 @@ const updateTripChecklist = async (
       });
     }
 
+    // Merge instead of replacing.
+    // This preserves previous checklist progress.
     const existingChecklist =
-  trip.checklist &&
-  typeof trip.checklist.toObject === 'function'
-    ? trip.checklist.toObject()
-    : (trip.checklist || {});
+      trip.checklist &&
+      typeof trip.checklist.toObject === 'function'
+        ? trip.checklist.toObject()
+        : (trip.checklist || {});
 
-trip.checklist = {
-  ...existingChecklist,
-  ...checklist,
-};
+    trip.checklist = {
+      ...existingChecklist,
+      ...checklist,
+    };
 
     await trip.save();
 
@@ -922,6 +703,7 @@ trip.checklist = {
   }
 };
 
+
 // ======================================================
 // DELETE TRIP
 // ======================================================
@@ -955,8 +737,7 @@ const deleteTrip = async (
 
     return res.status(200).json({
       success: true,
-      message:
-        'Trip deleted successfully.',
+      message: 'Trip deleted successfully.',
     });
   } catch (error) {
     console.error(
@@ -966,12 +747,12 @@ const deleteTrip = async (
 
     return res.status(500).json({
       success: false,
-      message:
-        'Unable to delete trip.',
+      message: 'Unable to delete trip.',
       error: error.message,
     });
   }
 };
+
 
 module.exports = {
   createTrip,
